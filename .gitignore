@@ -1,0 +1,14 @@
+.idea/
+__pycache__/
+*.pyc
+*.pyo
+.env
+output/
+plots/
+*.png
+data_cache/
+models/
+.pytest_cache/
+crypto_explorer_pro/reports/
+.DS_Store
+Thumbs.db
