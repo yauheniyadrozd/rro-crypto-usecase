@@ -8,7 +8,9 @@ plots/
 *.png
 data_cache/
 models/
+models_3m/
 .pytest_cache/
 crypto_explorer_pro/reports/
+crypto_explorer_pro/figures/
 .DS_Store
 Thumbs.db

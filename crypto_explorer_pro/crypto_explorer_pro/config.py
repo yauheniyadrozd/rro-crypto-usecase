@@ -24,21 +24,75 @@ RANGES = {
     "1 rok":      365,
 }
 
-C_BG     = "#0d0d0d"
-C_PANEL  = "#141414"
-C_PANEL2 = "#1a1a1a"
-C_GRID   = "#222222"
-C_BORDER = "#2a2a2a"
-C_TEXT   = "#cccccc"
-C_TEXT2  = "#888888"
-C_TEXT3  = "#555555"
+DARK = {
+    "bg":        "#0d0d0d",
+    "panel":     "#141414",
+    "panel2":    "#1a1a1a",
+    "grid":      "#222222",
+    "border":    "#2a2a2a",
+    "text":      "#cccccc",
+    "text2":     "#888888",
+    "text3":     "#555555",
+    "accent":    "#00c896",
+    "accent_fg": "#06251d",
+    "up":        "#00c896",
+    "down":      "#ff4d4d",
+    "ma7":       "#f5a623",
+    "ma25":      "#a78bfa",
+    "bb":        "#4a90d9",
+    "vol":       "#3a4a6a",
+    "hover_fg":  "#ffffff",
+    "statusbar": "#0a0a0a",
+}
 
-C_ACCENT    = "#00c896"   # akcent — kolor głównych akcji
-C_ACCENT_FG = "#06251d"   # tekst na akcencie
+LIGHT = {
+    "bg":        "#ffffff",
+    "panel":     "#f5f6f8",
+    "panel2":    "#eceef2",
+    "grid":      "#e4e7ec",
+    "border":    "#d3d7de",
+    "text":      "#1f2430",
+    "text2":     "#5b6270",
+    "text3":     "#9aa1ad",
+    "accent":    "#0aa87f",
+    "accent_fg": "#f4fffb",
+    "up":        "#0aa87f",
+    "down":      "#d64545",
+    "ma7":       "#d98e1f",
+    "ma25":      "#7c5cff",
+    "bb":        "#3b82c4",
+    "vol":       "#7f93b8",
+    "hover_fg":  "#151a22",
+    "statusbar": "#e8eaee",
+}
 
-C_UP     = "#00c896"   # zielony — wzrost
-C_DOWN   = "#ff4d4d"   # czerwony — spadek
-C_MA7    = "#f5a623"   # pomarańczowy
-C_MA25   = "#a78bfa"   # fioletowy
-C_BB     = "#4a90d9"   # niebieski — Bollinger
-C_VOL    = "#3a4a6a"   # niebieskoszary — wolumen
+
+def theme_swap(from_theme, to_theme):
+    return {
+        from_theme[key]: to_theme[key]
+        for key in from_theme
+        if from_theme[key] != to_theme[key]
+    }
+
+
+C_BG        = LIGHT["bg"]
+C_PANEL     = LIGHT["panel"]
+C_PANEL2    = LIGHT["panel2"]
+C_GRID      = LIGHT["grid"]
+C_BORDER    = LIGHT["border"]
+C_TEXT      = LIGHT["text"]
+C_TEXT2     = LIGHT["text2"]
+C_TEXT3     = LIGHT["text3"]
+
+C_ACCENT    = LIGHT["accent"]
+C_ACCENT_FG = LIGHT["accent_fg"]
+
+C_UP     = LIGHT["up"]
+C_DOWN   = LIGHT["down"]
+C_MA7    = LIGHT["ma7"]
+C_MA25   = LIGHT["ma25"]
+C_BB     = LIGHT["bb"]
+C_VOL    = LIGHT["vol"]
+
+C_HOVER_FG  = LIGHT["hover_fg"]
+C_STATUSBAR = LIGHT["statusbar"]

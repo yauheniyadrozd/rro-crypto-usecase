@@ -20,6 +20,8 @@ from .config import (
     C_TEXT, C_TEXT2, C_TEXT3,
     C_ACCENT, C_ACCENT_FG,
     C_UP, C_DOWN, C_MA7, C_MA25, C_BB, C_VOL,
+    C_HOVER_FG, C_STATUSBAR,
+    DARK, LIGHT, theme_swap,
     COINS, RANGES,
 )
 from .api import CoinGecko, APIError
@@ -81,6 +83,52 @@ def _style_ax(ax, df: pd.DataFrame, *, yright: bool = True):
     ax.tick_params(axis="x", colors=C_TEXT2, labelsize=8, rotation=0)
 
 
+_PALETTE_GLOBALS = {
+    "bg": "C_BG",
+    "panel": "C_PANEL",
+    "panel2": "C_PANEL2",
+    "grid": "C_GRID",
+    "border": "C_BORDER",
+    "text": "C_TEXT",
+    "text2": "C_TEXT2",
+    "text3": "C_TEXT3",
+    "accent": "C_ACCENT",
+    "accent_fg": "C_ACCENT_FG",
+    "up": "C_UP",
+    "down": "C_DOWN",
+    "ma7": "C_MA7",
+    "ma25": "C_MA25",
+    "bb": "C_BB",
+    "vol": "C_VOL",
+    "hover_fg": "C_HOVER_FG",
+    "statusbar": "C_STATUSBAR",
+}
+
+
+def _set_palette_globals(palette):
+    for key, name in _PALETTE_GLOBALS.items():
+        globals()[name] = palette[key]
+
+
+def _recolor_widgets(widget, swap):
+    for opt in ("bg", "fg", "activebackground", "activeforeground",
+                "selectcolor", "troughcolor", "highlightbackground",
+                "insertbackground"):
+        try:
+            value = widget.cget(opt)
+        except tk.TclError:
+            continue
+        if isinstance(value, str):
+            mapped = swap.get(value.lower())
+            if mapped:
+                try:
+                    widget.configure(**{opt: mapped})
+                except tk.TclError:
+                    pass
+    for child in widget.winfo_children():
+        _recolor_widgets(child, swap)
+
+
 class App:
     def __init__(self):
         self._client   = CoinGecko()
@@ -105,6 +153,7 @@ class App:
         self._load_data()
 
     def _build_root(self):
+        self._theme = "light"
         self.root = tk.Tk()
         self.root.title("Crypto Explorer Pro")
         self.root.configure(bg=C_BG)
@@ -134,13 +183,21 @@ class App:
         )
         self._lbl_change.pack(side=tk.LEFT)
 
+        self._theme_btn = tk.Canvas(
+            hdr, width=34, height=34, bg=C_PANEL2,
+            highlightthickness=0, bd=0, cursor="hand2",
+        )
+        self._theme_btn.pack(side=tk.RIGHT, padx=(0, 16))
+        self._theme_btn.bind("<Button-1>", lambda _e: self._toggle_theme())
+        self._draw_theme_icon()
+
         tk.Frame(self.root, bg=C_BORDER, height=1).pack(fill=tk.X)
 
-        style = ttk.Style()
-        style.theme_use('default')
-        style.configure('TNotebook', background=C_BG, borderwidth=0)
-        style.configure('TNotebook.Tab', background=C_PANEL, foreground=C_TEXT2, padding=[15, 6], borderwidth=0, font=FONT_UI_B)
-        style.map('TNotebook.Tab', background=[('selected', C_BORDER)], foreground=[('selected', C_TEXT)])
+        self._style = ttk.Style()
+        self._style.theme_use('default')
+        self._style.configure('TNotebook', background=C_BG, borderwidth=0)
+        self._style.configure('TNotebook.Tab', background=C_PANEL, foreground=C_TEXT2, padding=[15, 6], borderwidth=0, font=FONT_UI_B)
+        self._style.map('TNotebook.Tab', background=[('selected', C_BORDER)], foreground=[('selected', C_TEXT)])
 
         self.notebook = ttk.Notebook(self.root)
         self.notebook.pack(fill=tk.BOTH, expand=True)
@@ -172,6 +229,89 @@ class App:
         elif current is self._tab_agents:
             if getattr(self, "_ag_timeline", None) is None:
                 self._ag_rebuild()
+
+    def _toggle_theme(self):
+        self._apply_theme("dark" if self._theme == "light" else "light")
+
+    def _apply_theme(self, name):
+        if name == self._theme:
+            return
+        old = self._theme
+        self._theme = name
+        old_pal = DARK if old == "dark" else LIGHT
+        new_pal = DARK if name == "dark" else LIGHT
+
+        _set_palette_globals(new_pal)
+
+        swap = theme_swap(old_pal, new_pal)
+        _recolor_widgets(self.root, swap)
+        self._recolor_menu()
+        self._restyle_ttk()
+        self._reconfigure_tags()
+        self._restyle_figures()
+        self._draw_theme_icon()
+
+    def _draw_theme_icon(self):
+        c = self._theme_btn
+        c.delete("all")
+        fg = C_TEXT
+        bg = C_PANEL2
+        if self._theme == "light":
+            cx = cy = 17
+            c.create_oval(cx - 6, cy - 6, cx + 6, cy + 6, fill=fg, outline=fg)
+            for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0),
+                           (-1, -1), (1, -1), (-1, 1), (1, 1)):
+                x1 = cx + dx * 9
+                y1 = cy + dy * 9
+                x2 = cx + dx * 13
+                y2 = cy + dy * 13
+                c.create_line(x1, y1, x2, y2, fill=fg, width=2, capstyle=tk.ROUND)
+        else:
+            c.create_oval(7, 9, 23, 25, fill=fg, outline=fg)
+            c.create_oval(14, 5, 27, 18, fill=bg, outline=bg)
+
+    def _recolor_menu(self):
+        menu = getattr(self, "_coin_menu", None)
+        if menu is None:
+            return
+        menu.config(bg=C_PANEL, fg=C_TEXT, activebackground=C_PANEL2,
+                    activeforeground=C_TEXT)
+        menu["menu"].config(bg=C_PANEL, fg=C_TEXT, font=FONT_UI)
+
+    def _restyle_ttk(self):
+        self._style.theme_use('default')
+        self._style.configure('TNotebook', background=C_BG, borderwidth=0)
+        self._style.configure('TNotebook.Tab', background=C_PANEL,
+                              foreground=C_TEXT2, padding=[15, 6], borderwidth=0,
+                              font=FONT_UI_B)
+        self._style.map('TNotebook.Tab', background=[('selected', C_BORDER)],
+                        foreground=[('selected', C_TEXT)])
+        self._style.configure('Treeview', background=C_PANEL,
+                              fieldbackground=C_PANEL, foreground=C_TEXT,
+                              borderwidth=0, rowheight=24)
+        self._style.configure('Treeview.Heading', background=C_PANEL2,
+                              foreground=C_TEXT2, font=FONT_UI_B, borderwidth=0,
+                              relief='flat')
+        self._style.map('Treeview', background=[('selected', C_BORDER)],
+                        foreground=[('selected', C_TEXT)])
+
+    def _reconfigure_tags(self):
+        self._opt_verify.tag_configure("hdr", foreground=C_TEXT3)
+        self._opt_verify.tag_configure("ok", foreground=C_TEXT)
+        self._opt_verify.tag_configure("bad", foreground=C_DOWN)
+        self._ag_table.tag_configure("final", background=C_BORDER,
+                                     foreground=C_TEXT)
+
+    def _restyle_figures(self):
+        self.fig.set_facecolor(C_BG)
+        self.fig_agents.set_facecolor(C_BG)
+        if self._df is not None:
+            self._redraw_all()
+        if getattr(self, "_ag_timeline", None):
+            self._ag_draw()
+        else:
+            self.canvas.draw_idle()
+            self.canvas_agents.draw_idle()
 
     def _build_sidebar(self):
         info = tk.Frame(self._main, bg=C_PANEL)
@@ -213,6 +353,7 @@ class App:
         )
         coin_menu["menu"].config(bg=C_PANEL, fg=C_TEXT, font=FONT_UI)
         coin_menu.pack(fill=tk.X, padx=10, pady=6)
+        self._coin_menu = coin_menu
 
         section("Zakres czasu")
 
@@ -327,7 +468,7 @@ class App:
         if primary:
             bg, fg, abg, afg = C_ACCENT, C_ACCENT_FG, C_ACCENT, C_ACCENT_FG
         else:
-            bg, fg, abg, afg = C_BORDER, C_TEXT, C_PANEL, "#ffffff"
+            bg, fg, abg, afg = C_BORDER, C_TEXT, C_PANEL, C_HOVER_FG
         btn = tk.Button(
             parent, text=text, command=command,
             bg=bg, fg=fg, activebackground=abg, activeforeground=afg,
@@ -809,7 +950,9 @@ class App:
         self._pf_set_stress("\n".join(lines))
         self._pf_set_status("Uruchomiono 20 scenariuszy stress-testowych.")
 
-    def _opt_set_status(self, msg, color=C_TEXT2):
+    def _opt_set_status(self, msg, color=None):
+        if color is None:
+            color = C_TEXT2
         self._opt_status.config(text=msg, fg=color)
 
     def _opt_set_text(self, s):
@@ -1045,7 +1188,9 @@ class App:
         self._pf_set_rebal_text("\n".join(lines))
         self._pf_set_status("Plan rebalancingu wygenerowany.")
 
-    def _pf_set_status(self, msg, color=C_TEXT2):
+    def _pf_set_status(self, msg, color=None):
+        if color is None:
+            color = C_TEXT2
         self._pf_status.config(text=msg, fg=color)
 
     def _pf_set_rebal_text(self, s):
@@ -1187,11 +1332,11 @@ class App:
         for text, cmd in (("◀", self._ag_prev), ("▶", self._ag_next), ("▶▶", self._ag_play)):
             tk.Button(ctrl, text=text, command=cmd, width=5,
                       bg=C_BORDER, fg=C_TEXT, activebackground=C_PANEL,
-                      activeforeground="#ffffff", font=FONT_MONO_B, relief="flat",
+                      activeforeground=C_HOVER_FG, font=FONT_MONO_B, relief="flat",
                       bd=0, cursor="hand2", pady=5).pack(side=tk.LEFT, padx=2)
         tk.Button(ctrl, text="⟳ Ponów", command=self._ag_load, width=8,
                   bg=C_BORDER, fg=C_TEXT, activebackground=C_PANEL,
-                  activeforeground="#ffffff", font=FONT_MONO_B, relief="flat",
+                  activeforeground=C_HOVER_FG, font=FONT_MONO_B, relief="flat",
                   bd=0, cursor="hand2", pady=5).pack(side=tk.LEFT, padx=(12, 2))
 
         ag_sel = tk.Frame(right, bg=C_PANEL2)
@@ -1327,7 +1472,7 @@ class App:
         colors = ["#f5a623", "#a78bfa", "#00c896", "#4a90d9", "#e05d5d",
                   "#5dd0e0", "#e0b05d", "#b05de0", "#6b7280"]
         ax.stackplot(dates, *series, labels=labels, colors=colors[:len(series)], alpha=0.92)
-        ax.axvline(dates[self._ag_idx], color="#ffffff", lw=1, ls=":", alpha=0.7)
+        ax.axvline(dates[self._ag_idx], color=C_HOVER_FG, lw=1, ls=":", alpha=0.7)
 
         ax.set_ylim(0, 1)
         ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{v:.0%}"))
@@ -1423,7 +1568,9 @@ class App:
         else:
             self._ag_playing = False
 
-    def _ag_set_status(self, msg, color=C_TEXT2):
+    def _ag_set_status(self, msg, color=None):
+        if color is None:
+            color = C_TEXT2
         self._ag_status.config(text=msg, fg=color)
 
     def _ag_set_text(self, s):
@@ -1433,7 +1580,7 @@ class App:
         self._ag_info.config(state="disabled")
 
     def _build_statusbar(self):
-        bar = tk.Frame(self.root, bg="#0a0a0a", height=40)
+        bar = tk.Frame(self.root, bg=C_STATUSBAR, height=40)
         bar.pack(fill=tk.X, side=tk.BOTTOM)
         bar.pack_propagate(False)
         tk.Frame(self.root, bg=C_BORDER, height=1).pack(fill=tk.X, side=tk.BOTTOM)
@@ -1441,14 +1588,14 @@ class App:
         self._sel_var = tk.StringVar(value="Przeciągnij myszą po wykresie ceny, aby zaznaczyć zakres.")
         tk.Label(
             bar, textvariable=self._sel_var,
-            bg="#0a0a0a", fg=C_TEXT2,
+            bg=C_STATUSBAR, fg=C_TEXT2,
             font=FONT_MONO, anchor="w", padx=16,
         ).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         tk.Button(
             bar, text="  Kopiuj  ",
             bg=C_BORDER, fg=C_TEXT2,
-            activebackground=C_PANEL, activeforeground="#ffffff",
+            activebackground=C_PANEL, activeforeground=C_HOVER_FG,
             font=FONT_MONO_B, relief="flat", bd=0,
             cursor="hand2", padx=12,
             command=self._copy_selection,
@@ -1457,7 +1604,7 @@ class App:
         self._flow_var = tk.StringVar(value="Portfel: pusty")
         tk.Label(
             bar, textvariable=self._flow_var,
-            bg="#0a0a0a", fg=C_TEXT3, font=FONT_UI_S, padx=10,
+            bg=C_STATUSBAR, fg=C_TEXT3, font=FONT_UI_S, padx=10,
         ).pack(side=tk.RIGHT, padx=(0, 8))
 
     def _load_data(self, custom_from: datetime | None = None, custom_to: datetime | None = None):
@@ -1549,7 +1696,9 @@ class App:
         self._stats_vars["cvar"].set(f"{s.cvar * 100:.2f}%")
         self._stats_vars["sortino"].set(f"{s.sortino:.3f}")
 
-    def _set_status(self, msg: str, color: str = C_TEXT2):
+    def _set_status(self, msg: str, color: str | None = None):
+        if color is None:
+            color = C_TEXT2
         self._lbl_status.config(text=msg, fg=color)
 
     def _redraw_all(self):

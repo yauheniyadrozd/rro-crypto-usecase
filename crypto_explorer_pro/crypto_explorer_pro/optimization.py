@@ -468,7 +468,9 @@ def _vns(score, starts, moves, seed=0, patience=VNS_PATIENCE,
 
 
 def solve_deterministic_vns(q, w, r, a, C, R_max, min_assets=0, labels=None,
-                            seed=0, restarts=VNS_RESTARTS) -> dict:
+                            seed=0, restarts=VNS_RESTARTS,
+                            patience=VNS_PATIENCE,
+                            max_shakes=VNS_MAX_SHAKES) -> dict:
     t0 = time.perf_counter()
     q, w, r, a = _to_arrays(q, w, r, a)
     n = len(q)
@@ -485,7 +487,8 @@ def solve_deterministic_vns(q, w, r, a, C, R_max, min_assets=0, labels=None,
         return out
 
     starts = _greedy_starts(q, w, r, a, C, R_max, min_assets, restarts, seed)
-    best, _val, stats = _vns(score, starts, _moves(n, a), seed=seed)
+    best, _val, stats = _vns(score, starts, _moves(n, a), seed=seed,
+                             patience=patience, max_shakes=max_shakes)
 
     if best is None:
         return _stamp({
@@ -515,7 +518,9 @@ def solve_deterministic_vns(q, w, r, a, C, R_max, min_assets=0, labels=None,
 
 def solve_robust_vns(q, w, r, a, C, R_max, k, l, class_of=None,
                      cost_factors=None, profit_factors=None, min_assets=0,
-                     labels=None, seed=0, restarts=VNS_RESTARTS) -> dict:
+                     labels=None, seed=0, restarts=VNS_RESTARTS,
+                     patience=VNS_PATIENCE,
+                     max_shakes=VNS_MAX_SHAKES) -> dict:
     # VNS only searches the base portfolio x; every y is solved exactly.
     t0 = time.perf_counter()
     q, w, r, a = _to_arrays(q, w, r, a)
@@ -561,7 +566,8 @@ def solve_robust_vns(q, w, r, a, C, R_max, k, l, class_of=None,
         return out
 
     starts = _greedy_starts(q, w, r, a, C, R_max, min_assets, restarts, seed)
-    best, _val, stats = _vns(score, starts, _moves(n, a), seed=seed)
+    best, _val, stats = _vns(score, starts, _moves(n, a), seed=seed,
+                             patience=patience, max_shakes=max_shakes)
 
     if best is None:
         if not starts or starts == [0]:

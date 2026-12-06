@@ -16,7 +16,21 @@ cryptotest/
 └── crypto_explorer_pro/       # aplikacja desktopowa
     ├── main.py                # punkt wejścia (+ --check)
     ├── train_agents.py        # trening agentów RL
+    ├── train_split.py         # trening PPO na podziale train/test
     ├── scenarios.py           # 20 scenariuszy: optymalizacja + RL + wniosek
+    ├── figstyle.py            # wspólny styl wykresów (pastelowe, czarny tekst)
+    ├── make_figures.py        # fig1–fig4 (optymalizacja + scenariusze RL)
+    ├── sensitivity.py         # analiza wrażliwości (δ, k, l)
+    ├── scenario_metrics.py    # metryki ryzyka 20 scenariuszy
+    ├── agents_ablation.py     # zespół 3 agentów vs pojedynczy agent
+    ├── out_of_sample.py       # test poza próbą (okna 3m i 6m)
+    ├── vns_timing.py          # czas metody dokładnej vs VNS
+    ├── tune_vns.py            # strojenie hiperparametrów VNS
+    ├── measure_exact.py       # pomiar czasu metody dokładnej 2^N
+    ├── figures/               # wygenerowane wykresy i CSV (gitignored)
+    ├── models/                # wytrenowane modele PPO (gitignored)
+    ├── models_3m/             # modele PPO dla okna 3m (gitignored)
+    ├── data_cache/            # cache danych CoinGecko (gitignored)
     ├── requirements.txt
     ├── crypto_explorer_pro/   # pakiet aplikacji
     │   ├── api.py             # klient CoinGecko
@@ -170,7 +184,59 @@ py -3.12 scenarios.py
 Uruchamia 20 syntetycznych scenariuszy rynkowych przez pełny potok
 (optymalizacja odporna → portfel → rebalancing RL, modele PPO jeśli są w
 `models/`, inaczej deterministyczny fallback) i wypisuje werdykt oraz wniosek
-„kiedy działa, a kiedy nie”.
+„kiedy działa, a kiedy nie".
+
+## Wykresy wyników (figures/)
+
+Wykresy do pracy generują samodzielne skrypty w `crypto_explorer_pro/`.
+Wszystkie korzystają ze wspólnego stylu w `figstyle.py` (pastelowa paleta z
+różowym akcentem, czarny tekst, bez górnego/prawego kręgosłupa, przerywana
+siatka, font STIX; PDF wektorowy z osadzonymi fontami + PNG 300 DPI) i
+zapisują wyniki do `crypto_explorer_pro/figures/` (gitignored — wykresy i CSV
+są regenerowalne).
+
+```bash
+cd crypto_explorer_pro
+py -3.12 make_figures.py        # fig1–fig4: optymalizacja + scenariusze RL
+py -3.12 sensitivity.py         # wrażliwość na δ, k, l
+py -3.12 scenario_metrics.py    # PnL / MDD / CVaR / Sortino (20 scenariuszy)
+py -3.12 agents_ablation.py     # zespół 3 agentów vs pojedynczy agent
+py -3.12 out_of_sample.py       # test poza próbą (okna 3m i 6m)
+py -3.12 vns_timing.py          # czas metody dokładnej vs VNS
+py -3.12 tune_vns.py            # strojenie hiperparametrów VNS
+```
+
+Każdy skrypt zapisuje w `figures/` parę `*.pdf` (wektor, do LaTeX-a) i `*.png`
+(podgląd) oraz `*_results.csv` / `results.json` z surowymi liczbami.
+
+Zależności:
+
+- **Bez modeli (deterministyczne):** `sensitivity.py`, `vns_timing.py`,
+  `tune_vns.py` — wystarczy `data_cache/`.
+- **Z modelami PPO:** `make_figures.py`, `scenario_metrics.py`,
+  `agents_ablation.py`, `out_of_sample.py` — czytają `models/`
+  (`out_of_sample.py` dodatkowo `models_3m/`). Bez modeli przechodzą na
+  deterministyczny fallback (inne wartości RL).
+
+Trening modeli do wykresów:
+
+```bash
+py -3.12 train_agents.py               # → models/
+py -3.12 train_split.py 276 models_3m  # → models_3m/ (okno 3m)
+```
+
+`measure_exact.py` mierzy dodatkowo czas metody dokładnej `2^N` na danych
+rzeczywistych (mediana z 5 uruchomień).
+
+> Uwaga (mały plik stronicowania): ładowanie modeli PPO przez TensorFlow może
+> się zakończyć `OMP: Error #137: paging file is too small`. Obejście —
+> ograniczyć liczbę wątków przed uruchomieniem skryptu:
+>
+> ```cmd
+> set OMP_NUM_THREADS=1
+> set TF_NUM_INTRAOP_THREADS=1
+> set TF_NUM_INTEROP_THREADS=1
+> ```
 
 ## Ograniczenia
 
@@ -183,5 +249,4 @@ Uruchamia 20 syntetycznych scenariuszy rynkowych przez pełny potok
 - **Model jest binarny i scenariuszowy:** pozycja ma stały rozmiar, a macierze
   3×3 są ustalonymi współczynnikami eksperckimi (bez prawdopodobieństw
   scenariuszy).
-- **RL** był trenowany krótko (20 000 kroków/agenta) — ma charakter
-  demonstracyjny, a nie produkcyjnej strategii inwestycyjnej.
+
